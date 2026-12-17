@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Årets siffra</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="brand"><span class="logo">avonova</span><span class="pill" id="roundPill">Årets siffra</span></div>
+  <div id="view"><p class="muted">Laddar…</p></div>
+  <div class="spacer"></div>
+  <div class="foot">Årets siffra · Finance 2026</div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const fmt = (n) => Number(n).toLocaleString("sv-SE");
+const pct = (r) => (r * 100).toLocaleString("sv-SE", { maximumFractionDigits: r < 0.1 ? 1 : 0 }) + " %";
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let me = (() => { try { return JSON.parse(localStorage.getItem("arets-siffra") || "null"); } catch { return null; } })(), S = null, lastKey = "", skew = 0, tick = null, busy = false;
+
+function saveMe(m) { try { localStorage.setItem("arets-siffra", JSON.stringify(m)); } catch {} }
+
+async function api(path, body) {
+  const r = await fetch("/api/" + path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  const j = await r.json().catch(() => ({ error: "Oväntat svar från servern." }));
+  if (!r.ok) throw new Error(j.error || "Något gick fel.");
+  return j;
+}
+
+async function poll(once) {
+  try {
+    const pid = me ? me.pid : "";
+    S = await api("state?pid=" + encodeURIComponent(pid));
+    skew = S.now - Date.now();
+    if (me && (me.game !== S.game || !S.me)) me = null;
+    render();
+  } catch (e) { /* tyst omförsök */ }
+  if (!once) setTimeout(poll, 2000);
+}
+
+function render() {
+  const key = [S.game, S.phase, S.round, !!S.me, S.myGuess ?? "", S.phase === "reveal" ? "r" : ""].join("|");
+  $("#roundPill").textContent = S.round >= 0 && S.phase !== "final" ? `Runda ${S.round + 1} av ${S.total}` : "Årets siffra";
+  if (!me) { if (lastKey !== "join") { lastKey = "join"; viewJoin(); } return; }
+  if (key === lastKey) { updateLive(); return; }
+  lastKey = key;
+  if (S.phase === "lobby") viewLobby();
+  else if (S.phase === "question") viewQuestion();
+  else if (S.phase === "reveal") viewReveal();
+  else if (S.phase === "final") viewFinal();
+}
+
+function viewJoin() {
+  $("#view").innerHTML = `
+    <h1>Välkommen till årets siffra!</h1>
+    <p class="muted">Tio siffror från hela Avonova. Gissa så nära du kan. Närmast vinner rundan.</p>
+    <div class="card">
+      <label for="name">Ditt namn</label>
+      <input id="name" maxlength="30" autocomplete="name" placeholder="Förnamn Efternamn">
+      <button id="joinBtn">Gå med</button>
+      <div class="err" id="err"></div>
+    </div>`;
+  const go = async () => {
+    const name = $("#name").value.trim();
+    $("#joinBtn").disabled = true; $("#err").textContent = "";
+    try { const r = await api("join", { name }); me = { pid: r.pid, game: r.game, name: r.name }; saveMe(me); lastKey = ""; poll(true); }
+    catch (e) { $("#err").textContent = e.message; $("#joinBtn").disabled = false; }
+  };
+  $("#joinBtn").onclick = go;
+  $("#name").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  $("#name").focus();
+}
+
+function viewLobby() {
+  $("#view").innerHTML = `
+    <h1>Hej ${esc(me.name)}!</h1>
+    <div class="card soft"><p><b>Du är med.</b> Spelet startar strax.</p>
+    <p class="muted">Håll den här sidan öppen. Frågorna dyker upp här automatiskt.</p></div>
+    <p class="muted"><span id="pc">${S.playerCount}</span> deltagare har gått med.</p>`;
+}
+
+function timeLeft() { return Math.max(0, Math.ceil((S.endsAt - (Date.now() + skew)) / 1000)); }
+
+function viewQuestion() {
+  const q = S.question;
+  const answered = S.myGuess !== null && S.myGuess !== undefined;
+  $("#view").innerHTML = `
+    <span class="pill">${esc(q.cat)}</span>
+    <h1>${esc(q.q)}</h1>
+    <p class="muted">${esc(q.ctx)}</p>
+    <div class="bar"><i id="barI" style="width:100%"></i></div>
+    <p class="muted"><span class="timer" id="tl"></span></p>
+    ${answered ? `
+      <div class="card soft center"><p class="muted">Din gissning</p><div class="big">${fmt(S.myGuess)}</div><p>Väntar på svaret…</p></div>` : `
+      <div class="card">
+        <label for="g">Din gissning</label>
+        <input id="g" inputmode="numeric" autocomplete="off" placeholder="t.ex. 125 000">
+        <p class="muted" id="gfmt">&nbsp;</p>
+        <button id="gBtn">Skicka gissning</button>
+        <div class="err" id="err"></div>
+      </div>`}`;
+  if (!answered) {
+    const inp = $("#g");
+    inp.addEventListener("input", () => {
+      const d = inp.value.replace(/\D/g, "");
+      $("#gfmt").textContent = d ? "= " + fmt(Number(d)) : "\u00a0";
+    });
+    const send = async () => {
+      if (busy) return; busy = true;
+      $("#gBtn").disabled = true; $("#err").textContent = "";
+      try { await api("guess", { pid: me.pid, game: me.game, round: S.round, value: inp.value }); S.myGuess = Number(inp.value.replace(/\D/g, "")); lastKey = ""; render(); }
+      catch (e) { $("#err").textContent = e.message; $("#gBtn").disabled = false; }
+      busy = false;
+    };
+    $("#gBtn").onclick = send;
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+    inp.focus();
+  }
+  updateLive();
+}
+
+function updateLive() {
+  if ($("#pc")) $("#pc").textContent = S.playerCount;
+  if (S.phase === "question" && $("#tl")) {
+    clearInterval(tick);
+    const upd = () => {
+      const t = timeLeft();
+      $("#tl").textContent = t > 0 ? `${t} sekunder kvar` : "Tiden är ute";
+      if ($("#barI")) $("#barI").style.width = Math.max(0, Math.min(100, (t / (S.duration || 25)) * 100)) + "%";
+      if (t <= 0 && $("#gBtn")) $("#gBtn").disabled = true;
+    };
+    upd(); tick = setInterval(upd, 250);
+  }
+}
+
+function viewReveal() {
+  clearInterval(tick);
+  const r = S.result;
+  if (!r) { $("#view").innerHTML = `<p class="muted">Räknar…</p>`; return; }
+  const mine = r.mine
+    ? `<p>Du gissade <b>${fmt(r.mine.value)}</b>, ${pct(r.mine.rel)} ifrån. Plats ${r.mine.rank} av ${r.count} i rundan.</p>`
+    : `<p class="muted">Du hann inte svara i den här rundan.</p>`;
+  $("#view").innerHTML = `
+    <span class="pill">${esc(S.question.cat)}</span>
+    <h2>${esc(S.question.q)}</h2>
+    <div class="card dark center"><p class="muted">Rätt svar</p><div class="big">${fmt(r.answer)}</div><p>${esc(r.label)}</p><p class="muted">${esc(r.fun)}</p></div>
+    <p class="muted" style="font-size:12px">Källa: ${esc(r.source || "")}</p>
+    <div class="card">${r.winnerName ? `<p>Närmast: <b>${esc(r.winnerName)}</b></p>` : `<p>Ingen svarade.</p>`}${mine}</div>
+    ${S.myPosition ? `<p class="muted">Du ligger på plats ${S.myPosition.rank} av ${S.myPosition.of} med ${S.myPosition.wins} rundvinst${S.myPosition.wins === 1 ? "" : "er"}.</p>` : ""}`;
+}
+
+function viewFinal() {
+  clearInterval(tick);
+  const rows = (S.leaderboard || []).map((p, i) => `<tr class="${p.name === me.name ? "me" : ""}"><td>${i + 1}</td><td>${esc(p.name)}</td><td class="num">${p.wins} vinst${p.wins === 1 ? "" : "er"}</td></tr>`).join("");
+  $("#view").innerHTML = `
+    <h1>Slutresultat</h1>
+    ${S.leaderboard && S.leaderboard[0] ? `<div class="card dark center"><p class="muted">Vinnare</p><div class="big" style="font-size:38px">${esc(S.leaderboard[0].name)}</div></div>` : ""}
+    ${S.myPosition ? `<p>Du kom på plats <b>${S.myPosition.rank}</b> av ${S.myPosition.of}.</p>` : ""}
+    <div class="card"><table>${rows}</table></div>
+    <p class="muted">Tack för att du var med!</p>`;
+}
+
+poll();
+</script>
+</body>
+</html>
