@@ -54,7 +54,7 @@ Regler i spelet: närmast rätt svar vinner rundan (över eller under spelar ing
 
 ## Uppdatera siffrorna
 
-Ändra `answer` (och vid behov `fun` och `source`) i `netlify/functions/questions.mjs` och deploya igen. Med GitHub räcker det att spara ändringen i repot.
+Ändra `answer` (och vid behov `fun` och `source`). Frågor med `answer: null` hoppas över automatiskt tills siffran är ifylld. Ändra i `netlify/functions/questions.mjs` och deploya igen. Med GitHub räcker det att spara ändringen i repot.
 
 ## Säkerhet och data
 
