@@ -56,7 +56,7 @@ function render() {
 function viewJoin() {
   $("#view").innerHTML = `
     <h1>Välkommen till årets siffra!</h1>
-    <p class="muted">Siffror från hela Avonova. Gissa så nära du kan. Närmast vinner rundan.</p>
+    <p class="muted">Siffror från hela Avonova. Gissa så nära du kan. Närmast får 3 poäng, näst närmast 2 och tredje närmast 1.</p>
     <div class="card">
       <label for="name">Ditt namn</label>
       <input id="name" maxlength="30" autocomplete="name" placeholder="Förnamn Efternamn">
@@ -141,7 +141,7 @@ function viewReveal() {
   const r = S.result;
   if (!r) { $("#view").innerHTML = `<p class="muted">Räknar…</p>`; return; }
   const mine = r.mine
-    ? `<p>Du gissade <b>${fmt(r.mine.value)}</b>, ${pct(r.mine.rel)} ifrån. Plats ${r.mine.rank} av ${r.count} i rundan.</p>`
+    ? `<p>Du gissade <b>${fmt(r.mine.value)}</b>, ${pct(r.mine.rel)} ifrån. Plats ${r.mine.rank} av ${r.count} i rundan${r.mine.pts ? ` – <b>+${r.mine.pts} poäng</b>` : ""}.</p>`
     : `<p class="muted">Du hann inte svara i den här rundan.</p>`;
   $("#view").innerHTML = `
     <span class="pill">${esc(S.question.cat)}</span>
@@ -149,12 +149,12 @@ function viewReveal() {
     <div class="card dark center"><p class="muted">Rätt svar</p><div class="big">${fmt(r.answer)}</div><p>${esc(r.label)}</p><p class="muted">${esc(r.fun)}</p></div>
     <p class="muted" style="font-size:12px">Källa: ${esc(r.source || "")}</p>
     <div class="card">${r.winnerName ? `<p>Närmast: <b>${esc(r.winnerName)}</b></p>` : `<p>Ingen svarade.</p>`}${mine}</div>
-    ${S.myPosition ? `<p class="muted">Du ligger på plats ${S.myPosition.rank} av ${S.myPosition.of} med ${S.myPosition.wins} rundvinst${S.myPosition.wins === 1 ? "" : "er"}.</p>` : ""}`;
+    ${S.myPosition ? `<p class="muted">Du ligger på plats ${S.myPosition.rank} av ${S.myPosition.of} med ${S.myPosition.points} poäng.</p>` : ""}`;
 }
 
 function viewFinal() {
   clearInterval(tick);
-  const rows = (S.leaderboard || []).map((p, i) => `<tr class="${p.name === me.name ? "me" : ""}"><td>${i + 1}</td><td>${esc(p.name)}</td><td class="num">${p.wins} vinst${p.wins === 1 ? "" : "er"}</td></tr>`).join("");
+  const rows = (S.leaderboard || []).map((p, i) => `<tr class="${p.name === me.name ? "me" : ""}"><td>${i + 1}</td><td>${esc(p.name)}</td><td class="num">${p.points} p</td></tr>`).join("");
   $("#view").innerHTML = `
     <h1>Slutresultat</h1>
     ${S.leaderboard && S.leaderboard[0] ? `<div class="card dark center"><p class="muted">Vinnare</p><div class="big" style="font-size:38px">${esc(S.leaderboard[0].name)}</div></div>` : ""}

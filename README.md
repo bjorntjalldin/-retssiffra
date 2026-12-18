@@ -50,7 +50,7 @@ Dra-och-släpp (Netlify Drop) fungerar **inte**, eftersom den inte bygger server
 3. Varje runda: läs frågan, låt nedräkningen gå (20–45 s, välj i listan), tryck **Visa svaret** och sedan **Runda X**. Mellanslag fungerar som huvudknapp.
 4. Efter runda 10: **Visa slutresultat**.
 
-Regler i spelet: närmast rätt svar vinner rundan (över eller under spelar ingen roll, vid lika vinner den som svarade först). Flest rundvinster vinner. Vid lika antal vinster avgör lägst genomsnittlig avvikelse.
+Regler i spelet: i varje runda får den som är närmast rätt svar 3 poäng, näst närmast 2 poäng och tredje närmast 1 poäng (över eller under spelar ingen roll; vid exakt samma avstånd placeras den som svarade först högst). Flest poäng totalt vinner. Vid lika poäng avgör lägst genomsnittlig avvikelse.
 
 ## Uppdatera siffrorna
 

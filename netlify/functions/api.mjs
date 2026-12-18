@@ -5,6 +5,7 @@ export const config = { path: "/api/*" };
 
 const GRACE_MS = 2000;           // marginal för nätverksfördröjning efter nedräkningen
 const MAX_NAME = 30;
+const POINTS = [3, 2, 1];        // poäng för närmast, näst närmast och tredje närmast i varje runda
 
 const store = () => getStore({ name: "arets-siffra", consistency: "strong" });
 const env = (k) => (globalThis.Netlify?.env?.get?.(k)) ?? process.env[k];
@@ -51,17 +52,18 @@ async function allResults(st, game, upTo) {
 
 function leaderboard(resList, playerMap) {
   const t = {};
-  for (const p of Object.keys(playerMap)) t[p] = { pid: p, name: playerMap[p].name, wins: 0, errSum: 0, n: 0 };
+  for (const p of Object.keys(playerMap)) t[p] = { pid: p, name: playerMap[p].name, points: 0, wins: 0, errSum: 0, n: 0 };
   for (const res of resList) {
-    for (const g of res.all) {
-      if (!t[g.pid]) continue;
+    res.all.forEach((g, i) => {
+      if (!t[g.pid]) return;
       t[g.pid].errSum += g.rel; t[g.pid].n += 1;
-    }
-    if (res.winner && t[res.winner]) t[res.winner].wins += 1;
+      t[g.pid].points += POINTS[i] ?? 0;
+      if (i === 0) t[g.pid].wins += 1;
+    });
   }
   return Object.values(t)
-    .map((x) => ({ pid: x.pid, name: x.name, wins: x.wins, avgErr: x.n ? x.errSum / x.n : null, answered: x.n }))
-    .sort((a, b) => b.wins - a.wins || (a.avgErr ?? 9e9) - (b.avgErr ?? 9e9) || a.name.localeCompare(b.name, "sv"));
+    .map((x) => ({ pid: x.pid, name: x.name, points: x.points, wins: x.wins, avgErr: x.n ? x.errSum / x.n : null, answered: x.n }))
+    .sort((a, b) => b.points - a.points || (a.avgErr ?? 9e9) - (b.avgErr ?? 9e9) || a.name.localeCompare(b.name, "sv"));
 }
 
 function publicQuestion(i) {
@@ -119,19 +121,19 @@ async function handleState(req, st) {
     const mine = out.me ? cur.all.find((g) => g.pid === pid) : null;
     out.result = {
       answer: cur.answer, label: cur.label, fun: cur.fun, source: cur.source, count: cur.count,
-      top: cur.all.slice(0, 5).map((g) => ({ name: g.name, value: g.value, rel: g.rel })),
+      top: cur.all.slice(0, 5).map((g, i) => ({ name: g.name, value: g.value, rel: g.rel, pts: POINTS[i] ?? 0 })),
       winnerName: cur.all[0]?.name ?? null,
-      mine: mine ? { value: mine.value, rel: mine.rel, rank: cur.all.indexOf(mine) + 1 } : null
+      mine: mine ? { value: mine.value, rel: mine.rel, rank: cur.all.indexOf(mine) + 1, pts: POINTS[cur.all.indexOf(mine)] ?? 0 } : null
     };
   }
   if (showResults) {
-    // Deltagare som gått med efter senaste avslöjandet läggs till med 0 vinster.
+    // Deltagare som gått med efter senaste avslöjandet läggs till med 0 poäng.
     const lb = [...(board || [])];
-    for (const p of Object.keys(pm)) if (!lb.some((x) => x.pid === p)) lb.push({ pid: p, name: pm[p].name, wins: 0, avgErr: null, answered: 0 });
-    out.leaderboard = lb.slice(0, 10).map(({ name, wins, avgErr, answered }) => ({ name, wins, avgErr, answered }));
+    for (const p of Object.keys(pm)) if (!lb.some((x) => x.pid === p)) lb.push({ pid: p, name: pm[p].name, points: 0, wins: 0, avgErr: null, answered: 0 });
+    out.leaderboard = lb.slice(0, 10).map(({ name, points, wins, avgErr, answered }) => ({ name, points, wins, avgErr, answered }));
     if (out.me) {
       const pos = lb.findIndex((x) => x.pid === pid);
-      out.myPosition = pos >= 0 ? { rank: pos + 1, wins: lb[pos].wins, of: lb.length } : null;
+      out.myPosition = pos >= 0 ? { rank: pos + 1, points: lb[pos].points, of: lb.length } : null;
     }
   }
   return json(out);

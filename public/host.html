@@ -101,7 +101,7 @@ function viewLobby() {
     <div class="grid2">
       <div>
         <h1>Årets siffra</h1>
-        <p class="ctx">${S.total} siffror från hela Avonova. Gissa så nära du kan. Närmast vinner rundan, flest rundvinster vinner spelet.</p>
+        <p class="ctx">${S.total} siffror från hela Avonova. Gissa så nära du kan. Varje runda ger 3 poäng till den som är närmast, 2 till näst närmast och 1 till tredje närmast. Flest poäng vinner.</p>
         <div class="card"><p class="muted">Gå med på mobilen eller datorn</p><div class="joinurl">${esc(joinUrl)}</div><p class="muted">Länken finns också i chatten.</p></div>
       </div>
       <div class="card soft"><div class="count"><span id="pc">0</span> har gått med</div><div class="names" id="names"></div></div>
@@ -139,12 +139,12 @@ function live() {
 }
 
 function lbTable(n) {
-  return `<table>${(S.leaderboard || []).slice(0, n).map((p, i) => `<tr><td style="width:40px">${i + 1}</td><td>${esc(p.name)}</td><td class="num">${p.wins}</td></tr>`).join("")}</table>`;
+  return `<table>${(S.leaderboard || []).slice(0, n).map((p, i) => `<tr><td style="width:40px">${i + 1}</td><td>${esc(p.name)}</td><td class="num">${p.points} p</td></tr>`).join("")}</table>`;
 }
 
 function viewReveal() {
   const r = S.result || {};
-  const top = (r.top || []).slice(0, 3).map((g, i) => `<tr><td style="width:40px">${i + 1}</td><td>${esc(g.name)}</td><td class="num">${fmt(g.value)}</td><td class="num muted">${pct(g.rel)}</td></tr>`).join("");
+  const top = (r.top || []).slice(0, 3).map((g, i) => `<tr><td style="width:40px">${i + 1}</td><td>${esc(g.name)}</td><td class="num">${fmt(g.value)}</td><td class="num muted">${pct(g.rel)}</td><td class="num"><b>+${g.pts}</b></td></tr>`).join("");
   $("#view").innerHTML = `
     <span class="pill" style="font-size:18px">${esc(S.question.cat)}</span>
     <div class="q" style="font-size:32px">${esc(S.question.q)}</div>
@@ -153,7 +153,7 @@ function viewReveal() {
         <p style="font-size:24px">${esc(r.label || "")}</p><p class="muted" style="font-size:22px">${esc(r.fun || "")}</p></div>
       <div>
         <div class="card"><h2>Närmast i rundan</h2>${top ? `<table>${top}</table>` : `<p>Ingen svarade.</p>`}<p class="muted">${r.count || 0} svar</p></div>
-        <div class="card soft"><h2>Topplistan, rundvinster</h2>${lbTable(5)}</div>
+        <div class="card soft"><h2>Topplistan</h2>${lbTable(5)}</div>
       </div>
     </div>
     <p class="muted" style="font-size:13px;margin-top:6px">Källa: ${esc(r.source || "")}</p>`;
@@ -165,8 +165,8 @@ function viewFinal() {
     <div class="grid2">
       <div class="card dark"><p class="muted" style="font-size:24px">Vinnare av årets siffra 2026</p>
         <div class="big" style="font-size:72px;line-height:1.1">${lb[0] ? esc(lb[0].name) : "–"}</div>
-        <p style="font-size:24px">${lb[0] ? `${lb[0].wins} rundvinst${lb[0].wins === 1 ? "" : "er"}` : ""}</p></div>
-      <div class="card"><h2>Slutresultat</h2>${lbTable(10)}<p class="muted">Vid lika antal vinster avgör snittavvikelsen över alla rundor.</p></div>
+        <p style="font-size:24px">${lb[0] ? `${lb[0].points} poäng` : ""}</p></div>
+      <div class="card"><h2>Slutresultat</h2>${lbTable(10)}<p class="muted">3 poäng för närmast, 2 för näst närmast, 1 för tredje. Vid lika poäng avgör snittavvikelsen.</p></div>
     </div>`;
 }
 
